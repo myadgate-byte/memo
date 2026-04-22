@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>오늘의 할 일</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Pretendard Variable"', 'Pretendard', 'system-ui', 'sans-serif'],
+            },
+            boxShadow: {
+              soft: '0 4px 24px -4px rgba(15, 23, 42, 0.08), 0 8px 16px -8px rgba(15, 23, 42, 0.06)',
+            },
+          },
+        },
+      };
+    </script>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+    />
+  </head>
+  <body
+    class="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/40 to-violet-100/50 font-sans text-slate-800 antialiased"
+  >
+    <!-- 스크립트로만 붙는 Tailwind 클래스가 CDN에 포함되도록(스캔용) -->
+    <div aria-hidden="true" class="pointer-events-none fixed left-0 top-0 h-0 w-0 overflow-hidden opacity-0">
+      <span
+        class="group flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 transition hover:border-indigo-100 hover:bg-white has-[:checked]:border-emerald-200/80 has-[:checked]:bg-emerald-50/50 has-[:checked]:ring-1 has-[:checked]:ring-emerald-200/70 peer mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-slate-300 text-indigo-600 focus:ring-2 focus:ring-indigo-500/30 focus:ring-offset-0 min-w-0 flex-1 cursor-pointer select-none leading-snug peer-checked:text-slate-400 peer-checked:line-through hidden shrink-0 items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200/80 peer-checked:inline-flex rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 opacity-80 hover:bg-rose-50 hover:text-rose-600 hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/80"
+      ></span>
+    </div>
+    <main class="mx-auto flex min-h-screen max-w-lg flex-col px-4 py-12 sm:py-16">
+      <header class="mb-8 text-center">
+        <p class="text-xs font-medium uppercase tracking-[0.2em] text-indigo-500/80">Daily memo</p>
+        <h1 class="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+          오늘의 할 일
+        </h1>
+        <p class="mt-2 text-sm text-slate-500">한 줄씩 적고 추가해 보세요.</p>
+      </header>
+
+      <section
+        class="rounded-2xl border border-white/60 bg-white/80 p-5 shadow-soft backdrop-blur-sm sm:p-6"
+      >
+        <form id="todo-form" class="flex flex-col gap-3 sm:flex-row sm:items-stretch sm:gap-3">
+          <label for="todo-input" class="sr-only">할 일 입력</label>
+          <input
+            id="todo-input"
+            type="text"
+            name="todo"
+            autocomplete="off"
+            placeholder="할 일을 입력하세요"
+            maxlength="200"
+            class="min-h-[48px] flex-1 rounded-xl border border-slate-200/90 bg-white px-4 py-3 text-[15px] text-slate-800 shadow-inner shadow-slate-900/5 outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-200/80"
+          />
+          <button
+            type="submit"
+            class="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 transition hover:from-indigo-500 hover:to-violet-500 hover:shadow-lg hover:shadow-indigo-500/30 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2"
+          >
+            추가
+          </button>
+        </form>
+
+        <div class="mt-6 border-t border-slate-100 pt-5">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">목록</h2>
+            <span id="count" class="text-xs text-slate-400">0개</span>
+          </div>
+          <ul
+            id="todo-list"
+            class="space-y-2 text-[15px] text-slate-700 empty:m-0 empty:p-0 empty:after:block empty:after:py-8 empty:after:text-center empty:after:text-sm empty:after:text-slate-400 empty:after:content-['아직_할_일이_없어요._위에서_추가해_보세요.']"
+          ></ul>
+        </div>
+      </section>
+
+      <p class="mt-8 text-center text-xs text-slate-400">
+        목록은 브라우저에 저장됩니다. 새로고침(F5)해도 그대로 남고, PC를 껐다 켜도 같은 브라우저에서는 이어집니다. 다른 브라우저·시크릿 모드·사이트
+        데이터 삭제 시에는 이어지지 않습니다.
+      </p>
+    </main>
+
+    <script>
+      (function () {
+        const form = document.getElementById('todo-form');
+        const input = document.getElementById('todo-input');
+        const list = document.getElementById('todo-list');
+        const countEl = document.getElementById('count');
+        const STORAGE_KEY = 'memo-todos-v1';
+        let todoId = 0;
+        let skipPersist = false;
+
+        function readTodosFromStorage() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return [];
+            const data = JSON.parse(raw);
+            if (!Array.isArray(data)) return [];
+            return data
+              .filter(function (x) {
+                return x && typeof x.text === 'string';
+              })
+              .map(function (x) {
+                return { text: String(x.text).slice(0, 200), done: !!x.done };
+              });
+          } catch (_) {
+            return [];
+          }
+        }
+
+        function collectTodosFromDom() {
+          const items = [];
+          list.querySelectorAll('li').forEach(function (li) {
+            const cb = li.querySelector('input[type="checkbox"]');
+            const lab = li.querySelector('label');
+            if (!cb || !lab) return;
+            items.push({ text: lab.textContent || '', done: cb.checked });
+          });
+          return items;
+        }
+
+        function persist() {
+          if (skipPersist) return;
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(collectTodosFromDom()));
+          } catch (_) {
+            /* 저장 공간 부족 등 — UI는 그대로 두고 무시 */
+          }
+        }
+
+        function updateCount() {
+          const n = list.querySelectorAll('li').length;
+          countEl.textContent = n + '개';
+        }
+
+        function addItem(text, done) {
+          const li = document.createElement('li');
+          li.className =
+            'group flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 transition hover:border-indigo-100 hover:bg-white has-[:checked]:border-emerald-200/80 has-[:checked]:bg-emerald-50/50 has-[:checked]:ring-1 has-[:checked]:ring-emerald-200/70';
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.className =
+            'peer mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-slate-300 text-indigo-600 transition focus:ring-2 focus:ring-indigo-500/30 focus:ring-offset-0';
+          const cid = 'todo-item-' + ++todoId;
+          checkbox.id = cid;
+          checkbox.checked = !!done;
+
+          const textLabel = document.createElement('label');
+          textLabel.htmlFor = cid;
+          textLabel.className =
+            'min-w-0 flex-1 cursor-pointer select-none leading-snug transition peer-checked:text-slate-400 peer-checked:line-through';
+          textLabel.textContent = text;
+
+          const doneBadge = document.createElement('span');
+          doneBadge.className =
+            'hidden shrink-0 select-none items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200/80 peer-checked:inline-flex';
+          doneBadge.textContent = '완료';
+          doneBadge.setAttribute('aria-hidden', 'true');
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className =
+            'shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 opacity-80 transition hover:bg-rose-50 hover:text-rose-600 hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/80';
+          delBtn.setAttribute('aria-label', '항목 삭제');
+          delBtn.textContent = '삭제';
+
+          delBtn.addEventListener('click', function () {
+            li.remove();
+            updateCount();
+            persist();
+            input.focus();
+          });
+
+          checkbox.addEventListener('change', persist);
+
+          li.append(checkbox, textLabel, doneBadge, delBtn);
+          list.appendChild(li);
+          updateCount();
+          persist();
+        }
+
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          const raw = input.value.trim();
+          if (!raw) {
+            input.focus();
+            return;
+          }
+          addItem(raw, false);
+          input.value = '';
+          input.focus();
+        });
+
+        skipPersist = true;
+        readTodosFromStorage().forEach(function (t) {
+          addItem(t.text, t.done);
+        });
+        skipPersist = false;
+        updateCount();
+
+        window.addEventListener('pagehide', persist);
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'hidden') persist();
+        });
+      })();
+    </script>
+  </body>
+</html>
